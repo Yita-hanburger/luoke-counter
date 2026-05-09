@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>洛克王国异色污染计数</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0d1b2a;
+  --surface: #1b2838;
+  --surface2: #243447;
+  --primary: #4ade80;
+  --primary-dim: #22c55e;
+  --shiny: #f59e0b;
+  --shiny-bg: #fef3c7;
+  --polluted: #94a3b8;
+  --danger: #ef4444;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --border: #2d3f50;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+input, textarea, button { font-family: inherit; font-size: inherit; }
+
+/* App shell */
+#app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  margin: 0 auto;
+  position: relative;
+}
+
+/* Header */
+.header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  min-height: 52px;
+}
+.header-title {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+.header-back {
+  width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; background: none; color: var(--primary); font-size: 22px;
+  cursor: pointer; border-radius: 50%; margin-left: -8px;
+}
+.header-back:active { background: var(--surface2); }
+.header-actions { display: flex; gap: 4px; }
+.header-btn {
+  padding: 6px 12px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--text); border-radius: var(--radius-sm);
+  cursor: pointer; font-size: 13px; white-space: nowrap;
+}
+.header-btn:active { background: var(--border); }
+.header-btn-primary { border-color: var(--primary); color: var(--primary); }
+.header-btn-danger { border-color: var(--danger); color: var(--danger); }
+
+/* Main content */
+.main {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0;
+}
+
+/* Tabs */
+.tab-bar {
+  flex-shrink: 0;
+  display: flex;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  flex: 1;
+  padding: 10px 0;
+  text-align: center;
+  border: none;
+  background: none;
+  color: var(--text2);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+  border-bottom: 2px solid transparent;
+}
+.tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.tab:active { background: var(--surface2); }
+.tab-count {
+  display: inline-block;
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 10px;
+  margin-left: 4px;
+  min-width: 18px;
+  text-align: center;
+}
+.tab.active .tab-count { background: var(--primary); color: #000; }
+
+/* Task card */
+.task-list { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.task-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  position: relative;
+}
+.task-card:active { background: var(--surface2); }
+.task-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.task-card-name { font-size: 16px; font-weight: 600; }
+.task-card-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+.badge-active { background: rgba(74,222,128,0.15); color: var(--primary); }
+.badge-completed { background: rgba(148,163,184,0.15); color: var(--text2); }
+.task-card-summary {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.6;
+  word-break: break-all;
+}
+.task-card-summary .highlight-shiny { color: var(--shiny); font-weight: 500; }
+.task-card-summary .highlight-polluted { color: var(--polluted); }
+.task-card-meta {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text2);
+  display: flex;
+  gap: 12px;
+}
+.task-card-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px; height: 28px;
+  border: none; background: none; color: var(--text2);
+  font-size: 18px; cursor: pointer; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+.task-card-delete:active { background: rgba(239,68,68,0.2); color: var(--danger); }
+
+/* Entry list in task detail */
+.entry-section { padding: 0 16px; margin-top: 12px; }
+.entry-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.entry-row {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  gap: 8px;
+}
+.entry-name {
+  flex: 1;
+  font-weight: 500;
+  font-size: 15px;
+}
+.entry-count {
+  font-size: 18px;
+  font-weight: 700;
+  min-width: 32px;
+  text-align: center;
+  color: var(--primary);
+}
+.entry-btn {
+  width: 36px; height: 36px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 500;
+  flex-shrink: 0;
+}
+.entry-btn:active { background: var(--border); }
+.entry-btn-inc { border-color: var(--primary); color: var(--primary); }
+.entry-btn-inc:active { background: rgba(74,222,128,0.2); }
+.entry-btn-dec { border-color: var(--border); color: var(--text2); }
+.entry-btn-dec:active { background: rgba(239,68,68,0.2); color: var(--danger); }
+.entry-btn-del {
+  width: 28px; height: 28px; border: none; background: none; color: var(--text2);
+  font-size: 16px; cursor: pointer; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+.entry-btn-del:active { background: rgba(239,68,68,0.2); color: var(--danger); }
+.entry-row-shiny { border-left: 3px solid var(--shiny); }
+.entry-row-shiny .entry-count { color: var(--shiny); }
+.entry-row-shiny .entry-btn-inc { border-color: var(--shiny); color: var(--shiny); }
+.entry-row-shiny .entry-btn-inc:active { background: rgba(245,158,11,0.2); }
+
+/* Quick add panel */
+.quick-panel {
+  flex-shrink: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 10px 16px 16px;
+}
+.quick-input-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.quick-input {
+  flex: 1;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  outline: none;
+}
+.quick-input:focus { border-color: var(--primary); }
+.quick-status {
+  display: flex;
+  gap: 4px;
+}
+.quick-status-btn {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.quick-status-btn.active-polluted { border-color: var(--polluted); color: var(--polluted); background: rgba(148,163,184,0.1); }
+.quick-status-btn.active-shiny { border-color: var(--shiny); color: var(--shiny); background: rgba(245,158,11,0.1); }
+.quick-step-row {
+  display: flex;
+  gap: 6px;
+}
+.quick-step-btn {
+  flex: 1;
+  padding: 10px 0;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+  text-align: center;
+  font-weight: 500;
+}
+.quick-step-btn:active { background: var(--border); }
+.quick-step-btn.active {
+  background: var(--primary);
+  color: #000;
+  border-color: var(--primary);
+  font-weight: 700;
+}
+
+/* Step selector (context) */
+.step-selector {
+  display: flex;
+  gap: 6px;
+  padding: 8px 16px;
+  flex-shrink: 0;
+}
+.step-selector .step-btn {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  text-align: center;
+}
+.step-btn:active { background: var(--border); }
+.step-btn.active { background: var(--primary); color: #000; border-color: var(--primary); font-weight: 600; }
+
+/* Empty state */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  color: var(--text2);
+  font-size: 14px;
+  text-align: center;
+}
+.empty-state-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+
+/* Modals */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 100;
+}
+.modal-overlay.show { display: flex; }
+.modal-sheet {
+  background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
+  width: 100%;
+  max-width: 480px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 20px 20px 30px;
+}
+.modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  text-align: center;
+}
+.modal-close {
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 15px;
+}
+.modal-close:active { background: var(--border); }
+
+/* Form */
+.form-group { margin-bottom: 14px; }
+.form-label { display: block; font-size: 13px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+.form-input {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  outline: none;
+}
+.form-input:focus { border-color: var(--primary); }
+.form-btn {
+  width: 100%; padding: 12px;
+  border: none; border-radius: var(--radius-sm);
+  background: var(--primary); color: #000;
+  font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.form-btn:active { opacity: 0.8; }
+
+/* Toast */
+.toast-container {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+}
+.toast {
+  background: var(--surface2);
+  color: var(--text);
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  animation: toast-in 0.3s ease;
+  max-width: 300px;
+  text-align: center;
+  pointer-events: auto;
+}
+.toast-error { border-color: var(--danger); color: var(--danger); }
+.toast-success { border-color: var(--primary); color: var(--primary); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Shiny grid */
+.shiny-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  padding: 12px;
+}
+.shiny-card {
+  background: var(--surface);
+  border: 1px solid var(--shiny);
+  border-radius: var(--radius);
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+}
+.shiny-card:active { background: var(--surface2); }
+.shiny-card-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--shiny);
+}
+.shiny-card-task {
+  font-size: 12px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+.shiny-card-count {
+  font-size: 12px;
+  color: var(--text2);
+  margin-top: 2px;
+}
+
+/* Shiny detail */
+.shiny-detail { padding: 16px; }
+.shiny-detail-header {
+  text-align: center;
+  padding: 20px 0;
+  margin-bottom: 16px;
+}
+.shiny-detail-name {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--shiny);
+}
+.shiny-detail-task {
+  font-size: 14px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+.shiny-detail-stats {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.shiny-stat {
+  background: var(--surface2);
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+.shiny-stat-value { font-size: 20px; font-weight: 700; color: var(--primary); }
+.shiny-stat-label { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+/* Confirm dialog */
+.confirm-text { font-size: 15px; text-align: center; color: var(--text2); margin-bottom: 16px; }
+.confirm-actions { display: flex; gap: 8px; }
+.confirm-btn {
+  flex: 1; padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+  text-align: center;
+}
+.confirm-btn:active { background: var(--border); }
+.confirm-btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* View toggle */
+.view { display: none; }
+.view.active { display: flex; flex-direction: column; height: 100%; }
+.view-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+/* Pull to refresh hint */
+.loading-spinner {
+  text-align: center; padding: 20px; color: var(--text2); font-size: 13px;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ===== HOME VIEW ===== -->
+  <div class="view active" id="homeView">
+    <div class="header">
+      <div style="width:40px"></div>
+      <div class="header-title" style="font-size:14px">洛克王国 · 异色计数</div>
+      <div class="header-actions">
+        <button class="header-btn header-btn-primary" onclick="showCreateTask()">+ 新任务</button>
+      </div>
+    </div>
+    <div style="background:var(--surface2);padding:4px 16px;font-size:11px;color:var(--text2);text-align:center;border-bottom:1px solid var(--border);flex-shrink:0" id="serverAddr"></div>
+
+    <div class="tab-bar">
+      <button class="tab active" data-tab="active" onclick="switchHomeTab('active')">
+        刷取中 <span class="tab-count" id="activeCount">0</span>
+      </button>
+      <button class="tab" data-tab="completed" onclick="switchHomeTab('completed')">
+        已结束 <span class="tab-count" id="completedCount">0</span>
+      </button>
+      <button class="tab" data-tab="shinies" onclick="switchHomeTab('shinies')">
+        异色统计 <span class="tab-count" id="shinyCount">0</span>
+      </button>
+    </div>
+
+    <div class="view-scroll" id="homeContent">
+      <div class="task-list" id="homeTaskList"></div>
+    </div>
+  </div>
+
+  <!-- ===== TASK DETAIL VIEW ===== -->
+  <div class="view" id="taskDetailView">
+    <div class="header">
+      <button class="header-back" onclick="backToHome()">&#x2190;</button>
+      <div class="header-title" id="detailTitle">任务详情</div>
+      <div class="header-actions" id="detailActions"></div>
+    </div>
+
+    <div class="step-selector" id="stepSelector">
+      <button class="step-btn active" data-step="1" onclick="setStep(1)">+1</button>
+      <button class="step-btn" data-step="5" onclick="setStep(5)">+5</button>
+      <button class="step-btn" data-step="10" onclick="setStep(10)">+10</button>
+      <button class="step-btn" data-step="50" onclick="setStep(50)">+50</button>
+    </div>
+
+    <div class="view-scroll" id="detailContent">
+      <div class="entry-section" id="entriesContainer"></div>
+    </div>
+
+    <div class="quick-panel" id="quickPanel">
+      <div class="quick-input-row">
+        <input class="quick-input" id="newSpiritName" placeholder="输入精灵名..." maxlength="20" autocomplete="off">
+        <div class="quick-status">
+          <button class="quick-status-btn active-polluted" data-status="polluted" onclick="toggleQuickStatus('polluted')">污染</button>
+          <button class="quick-status-btn" data-status="shiny" onclick="toggleQuickStatus('shiny')">异色</button>
+        </div>
+      </div>
+      <div class="quick-step-row">
+        <button class="quick-step-btn active" data-step="1" onclick="quickAdd(1)">+1 添加</button>
+        <button class="quick-step-btn" data-step="5" onclick="quickAdd(5)">+5 添加</button>
+        <button class="quick-step-btn" data-step="10" onclick="quickAdd(10)">+10 添加</button>
+        <button class="quick-step-btn" data-step="50" onclick="quickAdd(50)">+50 添加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SHINY DETAIL VIEW ===== -->
+  <div class="view" id="shinyDetailView">
+    <div class="header">
+      <button class="header-back" onclick="backToHome()">&#x2190;</button>
+      <div class="header-title">异色详情</div>
+      <div style="width:40px"></div>
+    </div>
+    <div class="view-scroll" id="shinyDetailContent"></div>
+  </div>
+
+  <!-- ===== MODALS ===== -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal-sheet" id="modalContent"></div>
+  </div>
+</div>
+
+<script>
+// ========== STATE ==========
+let currentView = 'home';
+let currentTab = 'active';
+let currentTaskId = null;
+let currentStep = 1;
+let quickStatus = 'polluted';
+let entriesCache = {};
+
+// ========== API ==========
+const API = {
+  async get(url) { const r = await fetch(url); if (!r.ok) throw new Error((await r.json()).error); return r.json(); },
+  async post(url, data) { const r = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}); if (!r.ok) throw new Error((await r.json()).error); return r.json(); },
+  async put(url, data) { const r = await fetch(url, {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}); if (!r.ok) throw new Error((await r.json()).error); return r.json(); },
+  async del(url) { const r = await fetch(url, {method:'DELETE'}); if (!r.ok) throw new Error((await r.json()).error); return r.json(); }
+};
+
+// ========== TOAST ==========
+function showToast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' toast-' + type : '');
+  el.textContent = msg;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 2000);
+}
+
+// ========== MODAL ==========
+function showModal(html) {
+  const overlay = document.getElementById('modalOverlay');
+  document.getElementById('modalContent').innerHTML = html;
+  overlay.classList.add('show');
+}
+function hideModal() { document.getElementById('modalOverlay').classList.remove('show'); }
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) hideModal();
+});
+
+// ========== HOME ==========
+async function loadHome() {
+  try {
+    const [active, completed] = await Promise.all([
+      API.get('/api/tasks?status=active'),
+      API.get('/api/tasks?status=completed')
+    ]);
+    document.getElementById('activeCount').textContent = String(active.length);
+    document.getElementById('completedCount').textContent = String(completed.length);
+    renderTaskList(currentTab === 'active' ? active : completed);
+
+    // Load shiny count
+    try {
+      const shinies = await API.get('/api/shinies');
+      document.getElementById('shinyCount').textContent = String(shinies.length);
+    } catch(e) {}
+  } catch(e) { showToast('加载失败: ' + e.message, 'error'); }
+}
+
+function renderTaskList(tasks) {
+  const el = document.getElementById('homeTaskList');
+  if (!tasks.length) {
+    const isActive = currentTab === 'active';
+    el.innerHTML = `<div class="empty-state">
+      <div class="empty-state-icon">${isActive ? '🎯' : '📋'}</div>
+      <div>${isActive ? '还没有进行中的任务\n点击右上角「+ 新任务」开始吧' : '还没有已结束的任务'}</div>
+    </div>`;
+    return;
+  }
+  el.innerHTML = tasks.map(t => {
+    const isActive = t.status === 'active';
+    const summary = buildTaskSummary(t.id);
+    return `<div class="task-card" onclick="openTask(${t.id})">
+      <button class="task-card-delete" onclick="event.stopPropagation();confirmDeleteTask(${t.id},'${escapeStr(t.name)}')">×</button>
+      <div class="task-card-header">
+        <span class="task-card-name">${escapeHtml(t.name)}</span>
+        <span class="task-card-badge ${isActive ? 'badge-active' : 'badge-completed'}">${isActive ? '刷取中' : '已结束'}</span>
+      </div>
+      <div class="task-card-summary" id="taskSummary-${t.id}">加载中...</div>
+      <div class="task-card-meta">
+        <span>${t.created_at}</span>
+        <span id="taskMeta-${t.id}"></span>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Load summaries asynchronously
+  tasks.forEach(t => buildTaskSummaryHtml(t.id));
+}
+
+async function buildTaskSummaryHtml(taskId) {
+  try {
+    const entries = await API.get(`/api/tasks/${taskId}/entries`);
+    const polluted = entries.filter(e => e.status === 'polluted');
+    const shinies = entries.filter(e => e.status === 'shiny');
+    const totalPolluted = polluted.reduce((s, e) => s + e.quantity, 0);
+    const totalShiny = shinies.reduce((s, e) => s + e.quantity, 0);
+
+    // Summary text
+    let html = '';
+    if (polluted.length) {
+      html += '<span class="highlight-polluted">' + polluted.map(e => `${e.spirit_name}*${e.quantity}`).join(' ') + '</span>';
+    }
+    if (shinies.length) {
+      if (html) html += '<br>';
+      html += '<span class="highlight-shiny">✦ ' + shinies.map(e => `${e.spirit_name}*${e.quantity}`).join(' ') + '</span>';
+    }
+    if (!html) html = '<span style="color:var(--text2)">暂无记录</span>';
+    const summaryEl = document.getElementById('taskSummary-' + taskId);
+    if (summaryEl) summaryEl.innerHTML = html;
+
+    const metaEl = document.getElementById('taskMeta-' + taskId);
+    if (metaEl) metaEl.textContent = `污染${totalPolluted}只 · 异色${totalShiny}只`;
+  } catch(e) {}
+}
+
+function buildTaskSummary(taskId) {
+  return `<span style="color:var(--text2)">加载中...</span>`;
+}
+
+function switchHomeTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
+  if (tab === 'shinies') {
+    loadShinies();
+  } else {
+    document.getElementById('homeContent').innerHTML = '<div class="task-list" id="homeTaskList"></div>';
+    loadHome();
+  }
+}
+
+// ========== SHINY COLLECTION ==========
+async function loadShinies() {
+  const el = document.getElementById('homeContent');
+  try {
+    const shinies = await API.get('/api/shinies');
+    if (!shinies.length) {
+      el.innerHTML = `<div class="empty-state">
+        <div class="empty-state-icon">✨</div>
+        <div>还没有获得过异色精灵<br>完成刷取任务后会自动记录</div>
+      </div>`;
+      return;
+    }
+    el.innerHTML = `<div class="shiny-grid">${shinies.map(s => `
+      <div class="shiny-card" onclick="openShinyDetail(${s.id})">
+        <div class="shiny-card-name">✦ ${escapeHtml(s.spirit_name)}</div>
+        <div class="shiny-card-task">${escapeHtml(s.task_name)}</div>
+        <div class="shiny-card-count">污染 ${s.total_polluted} 只</div>
+      </div>
+    `).join('')}</div>`;
+  } catch(e) {
+    el.innerHTML = `<div class="empty-state"><div style="color:var(--danger)">加载失败: ${e.message}</div></div>`;
+  }
+}
+
+// ========== TASK DETAIL ==========
+async function openTask(taskId) {
+  currentTaskId = taskId;
+  currentView = 'task';
+  switchView('taskDetailView');
+  try {
+    const task = await API.get(`/api/tasks?id=${taskId}`);
+
+    document.getElementById('detailTitle').textContent = task.name;
+    const actions = document.getElementById('detailActions');
+    if (task.status === 'active') {
+      actions.innerHTML = `
+        <button class="header-btn header-btn-primary" onclick="completeTask(${taskId})">✓ 完成</button>
+        <button class="header-btn header-btn-danger" onclick="confirmDeleteTask(${taskId},'${escapeStr(task.name)}')">删除</button>
+      `;
+      document.getElementById('quickPanel').style.display = '';
+      document.getElementById('stepSelector').style.display = '';
+    } else {
+      actions.innerHTML = `<button class="header-btn header-btn-danger" onclick="confirmDeleteTask(${taskId},'${escapeStr(task.name)}')">删除</button>`;
+      document.getElementById('quickPanel').style.display = 'none';
+      document.getElementById('stepSelector').style.display = 'none';
+    }
+    await loadEntries(taskId);
+    // Auto-focus quick input after a short delay
+    setTimeout(() => {
+      const inp = document.getElementById('newSpiritName');
+      if (inp) inp.focus();
+    }, 300);
+  } catch(e) { showToast('加载失败', 'error'); }
+}
+
+async function loadEntries(taskId) {
+  try {
+    const entries = await API.get(`/api/tasks/${taskId}/entries`);
+    const container = document.getElementById('entriesContainer');
+    const polluted = entries.filter(e => e.status === 'polluted');
+    const shinies = entries.filter(e => e.status === 'shiny');
+
+    if (!entries.length) {
+      container.innerHTML = `<div class="empty-state" style="padding:30px 0">
+        <div class="empty-state-icon">🐾</div>
+        <div>还没有记录<br>在下方输入精灵名开始计数</div>
+      </div>`;
+      return;
+    }
+
+    let html = '';
+    if (polluted.length) {
+      html += `<div class="entry-section-title">污染 <span style="font-weight:400;font-size:12px;color:var(--text2)">(${polluted.reduce((s,e)=>s+e.quantity,0)}只)</span></div>`;
+      html += polluted.map(e => renderEntryRow(e)).join('');
+    }
+    if (shinies.length) {
+      html += `<div class="entry-section-title" style="margin-top:12px;color:var(--shiny)">✦ 异色 <span style="font-weight:400;font-size:12px;color:var(--text2)">(${shinies.reduce((s,e)=>s+e.quantity,0)}只)</span></div>`;
+      html += shinies.map(e => renderEntryRow(e)).join('');
+    }
+    container.innerHTML = html;
+  } catch(e) { showToast('加载记录失败', 'error'); }
+}
+
+function renderEntryRow(entry) {
+  const isShiny = entry.status === 'shiny';
+  const cls = isShiny ? 'entry-row entry-row-shiny' : 'entry-row';
+  const isActive = document.getElementById('detailActions').innerHTML.includes('完成');
+  if (isActive) {
+    return `<div class="${cls}">
+      <span class="entry-name">${escapeHtml(entry.spirit_name)}</span>
+      <span class="entry-count">${entry.quantity}</span>
+      <button class="entry-btn entry-btn-inc" onclick="incEntry(${entry.id}, ${currentStep})">+</button>
+      <button class="entry-btn entry-btn-dec" onclick="decEntry(${entry.id})">−</button>
+      <button class="entry-btn-del" onclick="deleteEntry(${entry.id})">×</button>
+    </div>`;
+  } else {
+    return `<div class="${cls}" style="cursor:default">
+      <span class="entry-name">${escapeHtml(entry.spirit_name)}</span>
+      <span class="entry-count">${entry.quantity}</span>
+    </div>`;
+  }
+}
+
+// ========== ENTRY OPERATIONS ==========
+async function incEntry(entryId, step) {
+  try {
+    const entry = await API.get(`/api/tasks/${currentTaskId}/entries`).then(ents => ents.find(e => e.id === entryId));
+    if (!entry) return;
+    await API.put(`/api/entries/${entryId}`, { quantity: entry.quantity + step });
+    await loadEntries(currentTaskId);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function decEntry(entryId) {
+  try {
+    const entry = await API.get(`/api/tasks/${currentTaskId}/entries`).then(ents => ents.find(e => e.id === entryId));
+    if (!entry) return;
+    const newQty = entry.quantity - 1;
+    await API.put(`/api/entries/${entryId}`, { quantity: Math.max(0, newQty) });
+    await loadEntries(currentTaskId);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function deleteEntry(entryId) {
+  try {
+    await API.del(`/api/entries/${entryId}`);
+    await loadEntries(currentTaskId);
+    showToast('已删除', 'success');
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ========== QUICK ADD ==========
+async function quickAdd(step) {
+  const name = document.getElementById('newSpiritName').value.trim();
+  if (!name) { showToast('请输入精灵名', 'error'); return; }
+  try {
+    await API.post(`/api/tasks/${currentTaskId}/entries`, {
+      spirit_name: name,
+      quantity: step,
+      status: quickStatus
+    });
+    document.getElementById('newSpiritName').value = '';
+    await loadEntries(currentTaskId);
+    showToast(`${quickStatus === 'polluted' ? '污染' : '异色'}·${name} +${step}`, 'success');
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function toggleQuickStatus(status) {
+  quickStatus = status;
+  document.querySelectorAll('.quick-status-btn').forEach(btn => {
+    btn.className = 'quick-status-btn';
+    if (btn.dataset.status === status) {
+      btn.classList.add(status === 'polluted' ? 'active-polluted' : 'active-shiny');
+    }
+  });
+}
+
+// ========== STEP ==========
+function setStep(step) {
+  currentStep = step;
+  document.querySelectorAll('#stepSelector .step-btn').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.step) === step);
+  });
+}
+
+// ========== TASK OPERATIONS ==========
+function showCreateTask() {
+  showModal(`
+    <div class="modal-title">新建刷取任务</div>
+    <div class="form-group">
+      <label class="form-label">任务名称</label>
+      <input class="form-input" id="newTaskName" placeholder="例：拉特家族池" maxlength="30">
+    </div>
+    <button class="form-btn" onclick="createTask()">创建</button>
+    <button class="modal-close" onclick="hideModal()">取消</button>
+  `);
+  setTimeout(() => document.getElementById('newTaskName')?.focus(), 200);
+}
+
+async function createTask() {
+  const name = document.getElementById('newTaskName').value.trim();
+  if (!name) { showToast('请输入任务名称', 'error'); return; }
+  try {
+    const task = await API.post('/api/tasks', { name });
+    hideModal();
+    showToast('任务创建成功', 'success');
+    openTask(task.id);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function completeTask(taskId) {
+  showModal(`
+    <div class="modal-title">完成任务</div>
+    <div class="confirm-text">确认结束该刷取任务？结束前请确保已记录所有异色精灵，结束后将无法修改。</div>
+    <div class="confirm-actions">
+      <button class="confirm-btn" onclick="hideModal()">取消</button>
+      <button class="confirm-btn confirm-btn-danger" onclick="doCompleteTask(${taskId})">确认完成</button>
+    </div>
+  `);
+}
+
+async function doCompleteTask(taskId) {
+  try {
+    await API.put(`/api/tasks/${taskId}`, { status: 'completed' });
+    hideModal();
+    showToast('任务已结束', 'success');
+    backToHome();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function confirmDeleteTask(taskId, name) {
+  showModal(`
+    <div class="modal-title">删除任务</div>
+    <div class="confirm-text">确定删除「${escapeHtml(name)}」吗？该任务下所有记录将被永久删除，不可恢复。</div>
+    <div class="confirm-actions">
+      <button class="confirm-btn" onclick="hideModal()">取消</button>
+      <button class="confirm-btn confirm-btn-danger" onclick="doDeleteTask(${taskId})">删除</button>
+    </div>
+  `);
+}
+
+async function doDeleteTask(taskId) {
+  try {
+    await API.del(`/api/tasks/${taskId}`);
+    hideModal();
+    showToast('已删除', 'success');
+    if (currentView === 'task' && currentTaskId === taskId) {
+      backToHome();
+    } else {
+      loadHome();
+    }
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ========== SHINY DETAIL ==========
+async function openShinyDetail(entryId) {
+  currentView = 'shiny';
+  switchView('shinyDetailView');
+  try {
+    const data = await API.get(`/api/shinies/${entryId}`);
+    const s = data.shiny;
+    const entries = data.task_entries;
+    const totalPolluted = data.total_polluted;
+
+    let entriesHtml = '';
+    const polluted = entries.filter(e => e.status === 'polluted');
+    const shinies = entries.filter(e => e.status === 'shiny');
+
+    if (polluted.length) {
+      entriesHtml += `<div class="entry-section-title">污染 <span style="font-weight:400;color:var(--text2)">(${totalPolluted}只)</span></div>`;
+      entriesHtml += polluted.map(e => `<div class="entry-row" style="cursor:default">
+        <span class="entry-name">${escapeHtml(e.spirit_name)}</span>
+        <span class="entry-count" style="color:var(--polluted)">${e.quantity}</span>
+      </div>`).join('');
+    }
+    if (shinies.length) {
+      entriesHtml += `<div class="entry-section-title" style="margin-top:12px;color:var(--shiny)">✦ 异色</div>`;
+      entriesHtml += shinies.map(e => `<div class="entry-row entry-row-shiny" style="cursor:default">
+        <span class="entry-name">${escapeHtml(e.spirit_name)}</span>
+        <span class="entry-count" style="color:var(--shiny)">${e.quantity}</span>
+      </div>`).join('');
+    }
+
+    document.getElementById('shinyDetailContent').innerHTML = `
+      <div class="shiny-detail">
+        <div class="shiny-detail-header">
+          <div class="shiny-detail-name">✦ ${escapeHtml(s.spirit_name)}</div>
+          <div class="shiny-detail-task">来自任务: ${escapeHtml(s.task_name)}</div>
+          <div class="shiny-detail-stats">
+            <div class="shiny-stat">
+              <div class="shiny-stat-value">${totalPolluted}</div>
+              <div class="shiny-stat-label">污染总数</div>
+            </div>
+            <div class="shiny-stat">
+              <div class="shiny-stat-value">${shinies.length}</div>
+              <div class="shiny-stat-label">异色种类</div>
+            </div>
+          </div>
+        </div>
+        ${entriesHtml}
+      </div>
+    `;
+  } catch(e) { showToast('加载失败', 'error'); }
+}
+
+// ========== NAVIGATION ==========
+function switchView(viewId) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(viewId).classList.add('active');
+}
+
+function backToHome() {
+  currentView = 'home';
+  switchView('homeView');
+  // If coming from shiny detail, switch back to task list tab
+  if (currentTab === 'shinies') {
+    switchHomeTab('active');
+  } else {
+    loadHome();
+  }
+}
+
+// ========== UTILS ==========
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+function escapeStr(s) {
+  return s.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+// Allow enter key in quick input
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    const input = document.getElementById('newSpiritName');
+    if (input && document.activeElement === input && currentView === 'task') {
+      e.preventDefault();
+      quickAdd(currentStep);
+    }
+  }
+});
+
+// ========== INIT ==========
+document.addEventListener('DOMContentLoaded', () => {
+  // Show server address
+  const addr = document.getElementById('serverAddr');
+  if (addr) {
+    const host = window.location.host;
+    addr.textContent = `服务器: ${host}  |  手机/平板在同一WiFi下访问此地址`;
+  }
+  loadHome();
+});
+</script>
+</body>
+</html>
